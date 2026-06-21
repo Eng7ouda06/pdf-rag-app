@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF RAG App</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #0a0a0a; color: #fff; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 40px 20px; }
+        h1 { color: #00d4ff; font-size: 2rem; margin-bottom: 8px; }
+        p.sub { color: #888; margin-bottom: 30px; }
+        .upload-box { background: #111; border: 2px dashed #00d4ff33; border-radius: 12px; padding: 30px; width: 100%; max-width: 600px; text-align: center; margin-bottom: 20px; }
+        .upload-box input { display: none; }
+        .upload-box label { cursor: pointer; color: #00d4ff; font-size: 0.95rem; }
+        .upload-box button { margin-top: 15px; background: #00d4ff; color: #000; border: none; padding: 10px 24px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .status { color: #00d4ff; font-size: 0.85rem; margin-top: 10px; min-height: 20px; }
+        .chat-box { width: 100%; max-width: 600px; flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; margin-bottom: 20px; }
+        .msg { padding: 12px 16px; border-radius: 10px; max-width: 85%; line-height: 1.5; font-size: 0.9rem; }
+        .msg.user { background: #00d4ff22; border: 1px solid #00d4ff44; align-self: flex-end; }
+        .msg.ai { background: #ffffff0d; border: 1px solid #ffffff11; align-self: flex-start; }
+        .input-row { display: flex; gap: 10px; width: 100%; max-width: 600px; }
+        .input-row input { flex: 1; background: #111; border: 1px solid #333; color: #fff; padding: 12px 16px; border-radius: 8px; font-size: 0.95rem; outline: none; }
+        .input-row input:focus { border-color: #00d4ff; }
+        .input-row button { background: #00d4ff; color: #000; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>PDF RAG App</h1>
+    <p class="sub">Upload a PDF and ask questions about it</p>
+
+    <div class="upload-box">
+        <input type="file" id="pdfInput" accept=".pdf">
+        <label for="pdfInput">📄 Choose a PDF file</label>
+        <br>
+        <button onclick="uploadPDF()">Upload & Index</button>
+        <div class="status" id="status"></div>
+    </div>
+
+    <div class="chat-box" id="chatBox"></div>
+
+    <div class="input-row">
+        <input type="text" id="questionInput" placeholder="Ask a question about your PDF..." onkeydown="if(event.key==='Enter') askQuestion()">
+        <button onclick="askQuestion()">Ask</button>
+    </div>
+
+    <script>
+        async function uploadPDF() {
+            const file = document.getElementById("pdfInput").files[0];
+            if (!file) return alert("Please choose a PDF first.");
+            document.getElementById("status").textContent = "Indexing...";
+            const formData = new FormData();
+            formData.append("pdf", file);
+            const res = await fetch("/upload", { method: "POST", body: formData });
+            const data = await res.json();
+            document.getElementById("status").textContent = data.message;
+        }
+
+        async function askQuestion() {
+            const input = document.getElementById("questionInput");
+            const question = input.value.trim();
+            if (!question) return;
+            input.value = "";
+            addMessage(question, "user");
+            const res = await fetch("/ask", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ question })
+            });
+            const data = await res.json();
+            addMessage(data.answer, "ai");
+        }
+
+        function addMessage(text, role) {
+            const box = document.getElementById("chatBox");
+            const msg = document.createElement("div");
+            msg.className = `msg ${role}`;
+            msg.textContent = text;
+            box.appendChild(msg);
+            box.scrollTop = box.scrollHeight;
+        }
+    </script>
+</body>
+</html>
